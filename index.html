@@ -35,7 +35,7 @@ footer{max-width:1180px;margin:24px auto 50px;padding:0 22px;color:#76829b;font-
 <aside class="side">
 <div class="panel"><h2 class="section-title">01 / Audio source</h2><div class="drop"><div style="font-size:25px">♫</div><div>Drop audio here or</div><label for="audioFile">choose a file</label><input id="audioFile" type="file" accept="audio/*,.3dav"><div class="filename" id="filename">MP3 · WAV · FLAC · OGG · .3dav</div></div><p class="hint">Audio stays in your browser. Nothing is uploaded.</p></div>
 <div class="panel"><h2 class="section-title">02 / Capture audio</h2><div class="controls" style="margin-top:0"><button class="btn" id="mic">● Microphone</button><button class="btn" id="desktop">▣ Desktop audio</button></div><div class="controls"><button class="btn primary" id="record" disabled>Start recording</button><button class="btn" id="finish" disabled>Finish</button></div><p class="hint" id="recordHint">Choose microphone or share a screen/tab and enable audio. Browser permission is required.</p></div>
-<div class="panel"><h2 class="section-title">03 / Visual field</h2><div class="field"><div class="field-head"><span>Particle energy</span><span id="energyValue">70%</span></div><input id="energy" type="range" min="10" max="100" value="70"></div><div class="field"><div class="field-head"><span>Motion speed</span><span id="speedValue">50%</span></div><input id="speed" type="range" min="10" max="100" value="50"></div><p class="hint">A first look at the 3DAV visual engine. More scene types and camera tools are coming.</p></div>
+<div class="panel"><h2 class="section-title">03 / Visualizer modes</h2><div class="field"><div class="field-head"><span>Visualization type</span><span id="modeValue">Particles</span></div><select id="visualMode" class="btn" style="width:100%;text-align:left"><option value="particles">Particles — 3D field</option><option value="wave">Waveform — flowing waves</option><option value="radial">Radial — circular spectrum</option><option value="spectrum">Spectrum — frequency bars</option><option value="tunnel">Tunnel — audio vortex</option><option value="terrain">Terrain — moving landscape</option></select></div><div class="field"><div class="field-head"><span>Audio sensitivity</span><span id="sensitivityValue">4.0×</span></div><input id="sensitivity" type="range" min="1" max="10" value="4" step="0.5"></div><div class="field"><div class="field-head"><span>Visual energy</span><span id="energyValue">70%</span></div><input id="energy" type="range" min="10" max="100" value="70"></div><div class="field"><div class="field-head"><span>Motion speed</span><span id="speedValue">50%</span></div><input id="speed" type="range" min="10" max="100" value="50"></div><p class="hint">Sensitivity boosts quiet sounds too. Drag the canvas to rotate the 3D modes and scroll to zoom.</p></div>
 </aside>
 </div>
 </main>
@@ -50,31 +50,130 @@ let yaw=0,pitch=.35,zoom=1,drag=null,energy=.7,speed=.5;
 const points=Array.from({length:520},(_,i)=>{const a=i*2.39996,r=Math.sqrt((i+1)/520);return{x:Math.cos(a)*r*2.4,y:(Math.random()-.5)*2.1,z:Math.sin(a)*r*2.4,phase:Math.random()*6.28}});
 function resize(){const dpr=Math.min(devicePixelRatio||1,2),w=canvas.clientWidth,h=canvas.clientHeight;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
 new ResizeObserver(resize).observe(canvas);resize();
-function draw(t){const w=canvas.clientWidth,h=canvas.clientHeight;ctx.clearRect(0,0,w,h);let bins=null;if(analyser){bins=new Uint8Array(analyser.frequencyBinCount);analyser.getByteFrequencyData(bins)}
-const bass=bins?bins.slice(0,12).reduce((a,b)=>a+b,0)/(12*255):0;
-const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
-for(let i=0;i<points.length;i++){const p=points[i],f=bins?bins[Math.min(bins.length-1,Math.floor(i/points.length*bins.length))]/255:0;
-let x=p.x*(1+bass*.5),y=p.y*(1+f*energy),z=p.z*(1+bass*.5);
-let rx=x*c-z*s,rz=x*s+z*c,ry=y*cp-rz*sp;rz=y*sp+rz*cp;
-const perspective=3.8/(3.8+rz*.36),px=w/2+rx*perspective*95*zoom,py=h/2+ry*perspective*95*zoom;
-const radius=Math.max(.5,(1+f*4)*perspective*(.5+energy*.8));
-const alpha=Math.min(.9,.24+f*.85+(1-Math.abs(rz)/4)*.3);
-ctx.beginPath();ctx.fillStyle='hsla('+(185+f*105)+',95%, '+(65+f*20)+'%,'+alpha+')';ctx.arc(px,py,radius,0,Math.PI*2);ctx.fill();
+let visualMode="particles",sensitivity=4;
+function getAudioData(){
+  const count=analyser?analyser.frequencyBinCount:512;
+  const freq=new Uint8Array(count),wave=new Uint8Array(count);
+  if(analyser){analyser.getByteFrequencyData(freq);analyser.getByteTimeDomainData(wave)}
+  const boosted=new Float32Array(count);
+  for(let i=0;i<count;i++){
+    const raw=freq[i]/255;
+    boosted[i]=Math.min(1,Math.pow(raw*sensitivity,0.72));
+  }
+  return {freq:boosted,wave};
 }
-ctx.strokeStyle='#65e5ff18';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(w/2,h/2,Math.min(w,h)*.31*zoom,Math.min(w,h)*.12*zoom,-yaw,0,Math.PI*2);ctx.stroke();
-if(!analyser){ctx.fillStyle='#9aa8c4';ctx.font='13px system-ui';ctx.textAlign='center';ctx.fillText('LOAD AUDIO TO ACTIVATE THE FIELD',w/2,h-28)}
-yaw+=.0008*speed;requestAnimationFrame(draw)}
+function draw(t){
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!w||!h){requestAnimationFrame(draw);return}
+  ctx.clearRect(0,0,w,h);
+  const data=getAudioData(),freq=data.freq,wave=data.wave;
+  const sample=(position)=>freq[Math.max(0,Math.min(freq.length-1,Math.floor(position*(freq.length-1))))]||0;
+  let bass=0,mid=0,treble=0;
+  for(let i=0;i<freq.length;i++){if(i<freq.length*.08)bass+=freq[i];else if(i<freq.length*.4)mid+=freq[i];else treble+=freq[i]}
+  bass/=Math.max(1,Math.floor(freq.length*.08));mid/=Math.max(1,Math.floor(freq.length*.32));treble/=Math.max(1,Math.floor(freq.length*.6));
+  const pulse=(bass*.65+mid*.25+treble*.1)*energy;
+  const cx=w/2,cy=h/2,unit=Math.min(w,h);
+  ctx.save();
+  if(visualMode==="particles"){
+    const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    for(let i=0;i<points.length;i++){
+      const p=points[i],f=sample(i/points.length);
+      const beat=1+pulse*.9;
+      let x=p.x*beat,y=p.y*(1+f*energy*2.2),z=p.z*beat;
+      const rx=x*c-z*s,rz=x*s+z*c,ry=y*cp-rz*sp;const depth=y*sp+rz*cp;
+      const perspective=4.2/(4.2+depth*.42);
+      const px=cx+rx*perspective*unit*.25*zoom,py=cy+ry*perspective*unit*.25*zoom;
+      const radius=Math.max(.7,(1+f*7)*perspective*(.6+energy));
+      ctx.beginPath();ctx.fillStyle='hsla('+(180+f*150)+',100%,'+(62+f*25)+'%,'+Math.min(.98,.35+f*.8)+')';ctx.arc(px,py,radius,0,Math.PI*2);ctx.fill();
+    }
+    ctx.strokeStyle='rgba(101,229,255,.22)';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(cx,cy,unit*.32*zoom*(1+pulse*.2),unit*.12*zoom,-yaw,0,Math.PI*2);ctx.stroke();
+    yaw+=.0015*speed*(1+pulse*2);
+  } else if(visualMode==="wave"){
+    for(let layer=0;layer<5;layer++){
+      ctx.beginPath();
+      const base=cy+(layer-2)*unit*.105;
+      for(let x=0;x<=w;x+=3){
+        const idx=Math.floor(x/w*(wave.length-1));
+        const signal=(wave[idx]-128)/128;
+        const f=sample(x/w);
+        const y=base+signal*unit*(.12+energy*.16)+Math.sin(x*.012+t*.002*speed+layer)*f*unit*.055;
+        if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+      }
+      ctx.strokeStyle='hsla('+(185+layer*28)+',100%,68%,'+(.9-layer*.12)+')';ctx.lineWidth=2.2+layer*.35;ctx.shadowBlur=12;ctx.shadowColor='#65e5ff';ctx.stroke();ctx.shadowBlur=0;
+    }
+  } else if(visualMode==="radial"){
+    const bars=180,inner=unit*.13,outer=unit*.28;
+    for(let i=0;i<bars;i++){
+      const f=sample(i/bars),angle=i/bars*Math.PI*2-yaw*2;
+      const length=unit*(.018+f*.17*energy);
+      const x1=cx+Math.cos(angle)*inner,y1=cy+Math.sin(angle)*inner;
+      const x2=cx+Math.cos(angle)*(inner+length),y2=cy+Math.sin(angle)*(inner+length);
+      ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle='hsla('+(185+f*125)+',100%,68%,'+(.45+f*.55)+')';ctx.lineWidth=2+f*3;ctx.stroke();
+    }
+    ctx.beginPath();ctx.arc(cx,cy,inner*(1+pulse*.35),0,Math.PI*2);ctx.strokeStyle='rgba(101,229,255,.8)';ctx.lineWidth=2;ctx.stroke();
+    ctx.beginPath();ctx.arc(cx,cy,inner*.55*(1+pulse*.5),0,Math.PI*2);ctx.strokeStyle='rgba(168,139,255,.7)';ctx.stroke();
+    yaw+=.001*speed;
+  } else if(visualMode==="spectrum"){
+    const bars=96,gap=2,barWidth=Math.max(2,(w-(bars-1)*gap)/bars);
+    for(let i=0;i<bars;i++){
+      const f=sample(i/bars),height= Math.max(2,f*(h*.78)*energy*1.65);
+      const x=i*(barWidth+gap),y=cy-height/2;
+      const gradient=ctx.createLinearGradient(0,y,0,y+height);gradient.addColorStop(0,'#a88bff');gradient.addColorStop(.55,'#65e5ff');gradient.addColorStop(1,'#2678d8');
+      ctx.fillStyle=gradient;ctx.shadowBlur=f>0.12?12:0;ctx.shadowColor='#65e5ff';
+      ctx.fillRect(x,y,barWidth,height);
+    }
+    ctx.shadowBlur=0;
+  } else if(visualMode==="tunnel"){
+    const rings=26,segments=100;
+    for(let r=rings-1;r>=0;r--){
+      const depth=(r+1)/rings,rad=unit*(.035+depth*.34)*(1+pulse*.12);
+      ctx.beginPath();
+      for(let i=0;i<=segments;i++){
+        const a=i/segments*Math.PI*2+yaw*(1.4-depth);
+        const f=sample(i/segments);
+        const rr=rad+f*unit*.045*energy;
+        const x=cx+Math.cos(a)*rr,y=cy+Math.sin(a)*rr;
+        if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+      }
+      ctx.closePath();ctx.strokeStyle='hsla('+(190+r*4)+',100%,68%,'+(0.18+depth*.65)+')';ctx.lineWidth=1+depth*2;ctx.stroke();
+    }
+    yaw+=.006*speed*(1+pulse);
+  } else if(visualMode==="terrain"){
+    const rows=34,cols=90,spacingX=w/(cols-1),spacingZ=unit*.014;
+    for(let row=rows-1;row>=0;row--){
+      const z=row/rows;
+      ctx.beginPath();
+      for(let col=0;col<cols;col++){
+        const x=col*spacingX;
+        const f=sample(col/cols);
+        const waveLift=(wave[Math.floor(col/cols*(wave.length-1))]-128)/128;
+        const ridge=(f*.75+Math.abs(waveLift)*.25)*energy*unit*.19;
+        const y=h*.36+z*unit*.48-ridge+Math.sin(col*.12+t*.001*speed+row*.23)*unit*.012;
+        if(col===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+      }
+      ctx.strokeStyle='hsla('+(185+z*75)+',95%,'+(55+z*18)+'%,'+(0.25+z*.65)+')';ctx.lineWidth=1;ctx.stroke();
+    }
+  }
+  if(!analyser){
+    ctx.fillStyle='#9aa8c4';ctx.font='13px system-ui';ctx.textAlign='center';
+    ctx.fillText('LOAD AUDIO OR CONNECT A MICROPHONE',cx,h-24);
+  }
+  ctx.restore();
+  requestAnimationFrame(draw);
+}
 requestAnimationFrame(draw);
 canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)});
 canvas.addEventListener('pointermove',e=>{if(!drag)return;yaw+=(e.clientX-drag.x)*.008;pitch=Math.max(-1.3,Math.min(1.3,pitch+(e.clientY-drag.y)*.008));drag={x:e.clientX,y:e.clientY}});
 canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('wheel',e=>{zoom=Math.max(.55,Math.min(1.8,zoom-e.deltaY*.001));e.preventDefault()},{passive:false});
-function setupAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(!analyser){analyser=audioCtx.createAnalyser();analyser.fftSize=1024;analyser.connect(audioCtx.destination)}}
+function setupAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(!analyser){analyser=audioCtx.createAnalyser();analyser.fftSize=2048;analyser.minDecibels=-90;analyser.maxDecibels=-15;analyser.smoothingTimeConstant=.68;analyser.connect(audioCtx.destination)}}
 async function loadFile(file){if(!file)return;try{if(file.name.toLowerCase().endsWith('.3dav')){const parsed=await window.DAVLoader.read(file);const displayName=typeof parsed.metadata.name==='string'&&parsed.metadata.name.trim()?parsed.metadata.name:file.name;file=new File([parsed.audioBlob],displayName,{type:parsed.audioBlob.type});}
 setupAudio();if(audioEl){audioEl.pause();if(source)source.disconnect()}const objectUrl=URL.createObjectURL(file);audioEl=new Audio();audioEl.preload='auto';audioEl.src=objectUrl;source=audioCtx.createMediaElementSource(audioEl);source.connect(analyser);$('filename').textContent=file.name;$('play').disabled=false;$('stop').disabled=false;$('export').disabled=false;$('status').textContent='AUDIO LOADED'}catch(e){console.error('3DAV/audio load failed:',e);$('status').textContent='LOAD ERROR';$('recordHint').textContent=e&&e.message?e.message:'The audio could not be loaded. Check that the file is valid and uses a browser-supported audio format.';}}
 $('audioFile').addEventListener('change',e=>loadFile(e.target.files[0]));
 const drop=document.querySelector('.drop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.style.borderColor='#65e5ff'});drop.addEventListener('dragleave',()=>drop.style.borderColor='');drop.addEventListener('drop',e=>{e.preventDefault();drop.style.borderColor='';loadFile(e.dataTransfer.files[0])});
 $('play').onclick=async()=>{if(!audioEl)return;await audioCtx.resume();await audioEl.play();$('status').textContent='PLAYING';$('play').textContent='▶ Playing'};
 $('stop').onclick=()=>{if(audioEl){audioEl.pause();audioEl.currentTime=0;$('status').textContent='STOPPED';$('play').textContent='▶ Play'}};
+ $('visualMode').onchange=e=>{visualMode=e.target.value;$('modeValue').textContent=e.target.options[e.target.selectedIndex].text.split(' — ')[0]};
+$('sensitivity').oninput=e=>{sensitivity=Number(e.target.value);$('sensitivityValue').textContent=sensitivity.toFixed(1)+'×'};
 $('energy').oninput=e=>{energy=e.target.value/100;$('energyValue').textContent=e.target.value+'%'};
 $('speed').oninput=e=>{speed=e.target.value/100;$('speedValue').textContent=e.target.value+'%'};
 async function capture(kind){try{if(kind==='mic')stream=await navigator.mediaDevices.getUserMedia({audio:true});else{const s=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});stream=new MediaStream(s.getAudioTracks());s.getVideoTracks().forEach(t=>t.stop());if(!stream.getAudioTracks().length)throw Error('No shared audio track. Select a browser tab or screen and enable Share audio.')}
