@@ -134,6 +134,7 @@ function draw(t){
   bass/=Math.max(1,Math.floor(freq.length*.08));mid/=Math.max(1,Math.floor(freq.length*.32));treble/=Math.max(1,Math.floor(freq.length*.6));
   const pulse=(bass*.65+mid*.25+treble*.1)*energy;
   const cx=w/2,cy=h/2,unit=Math.min(w,h);
+  if(dimension==="3d"){draw3D(t,freq,wave,sample,w,h,pulse)}else{
   ctx.save();
   if(visualMode==="particles"){
     const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
@@ -220,6 +221,7 @@ function draw(t){
     ctx.fillText('LOAD AUDIO OR CONNECT A MICROPHONE',cx,h-24);
   }
   ctx.restore();
+  }
   requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
