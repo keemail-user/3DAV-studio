@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090b13">
+<title>3DAV Studio — 3D Audio Visual</title>
+<style>
+:root{color-scheme:dark;--bg:#090b13;--panel:#111625;--line:#252d40;--muted:#98a3ba;--cyan:#65e5ff;--violet:#a88bff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#20284b 0%,var(--bg) 55%);color:#eef2ff;font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;padding:22px clamp(18px,5vw,64px);border-bottom:1px solid #ffffff12}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.04em}.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--cyan),var(--violet));display:grid;place-items:center;color:#09101a;font-weight:950}
+.tag{font-size:11px;color:var(--cyan);letter-spacing:.16em;text-transform:uppercase}
+main{max-width:1180px;margin:38px auto;padding:0 22px}.intro{display:flex;justify-content:space-between;gap:20px;align-items:end;margin-bottom:24px}h1{font-size:clamp(28px,4vw,44px);line-height:1.08;margin:8px 0}p{color:var(--muted);margin:8px 0}
+.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(270px,.8fr);gap:18px}.panel{background:linear-gradient(145deg,#151d30eF,#0e1422f5);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 18px 60px #0003}
+.visual{padding:0;overflow:hidden;position:relative;min-height:430px;background:radial-gradient(ellipse at center,#182c48,#080c17 70%)}
+canvas{display:block;width:100%;height:430px}.visual-label{position:absolute;top:18px;left:20px;pointer-events:none}.visual-label strong{display:block;font-size:13px;letter-spacing:.12em}.visual-label span{font-size:12px;color:var(--muted)}
+.status{position:absolute;right:18px;top:18px;border:1px solid #65e5ff55;color:var(--cyan);background:#0b1725bb;padding:5px 9px;border-radius:99px;font-size:11px}
+.controls{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}.btn{border:1px solid #34415b;background:#1a2438;color:#eef2ff;border-radius:10px;padding:10px 14px;font-weight:650;cursor:pointer}.btn:hover{border-color:var(--cyan)}.primary{background:linear-gradient(110deg,#4ccbe7,#9a82ff);color:#07101b;border:0}.btn:disabled{opacity:.45;cursor:not-allowed}
+.side{display:flex;flex-direction:column;gap:14px}.section-title{font-size:13px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px}.drop{border:1px dashed #53617d;border-radius:14px;padding:20px;text-align:center;background:#0b1120}.drop input{display:none}.drop label{cursor:pointer;color:var(--cyan);font-weight:700}.filename{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin-top:8px}
+input[type=range]{width:100%;accent-color:var(--cyan)}.field{margin:13px 0}.field-head{display:flex;justify-content:space-between;font-size:13px;color:#c6cee0}.hint{font-size:12px;color:var(--muted)}
+footer{max-width:1180px;margin:24px auto 50px;padding:0 22px;color:#76829b;font-size:12px}
+@media(max-width:800px){.layout{grid-template-columns:1fr}.intro{display:block}.visual,canvas{min-height:330px;height:330px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="logo">3D</div><div><div>3DAV STUDIO</div><div class="tag">3D Audio Visual</div></div></div><div class="tag">BROWSER EDITION · PREVIEW</div></header>
+<main>
+<div class="intro"><div><div class="tag">Your sound, in another dimension</div><h1>Make audio <span style="color:var(--cyan)">visible.</span></h1><p>Load a track, explore its live 3D frequency field, and export it as a .3dav file.</p></div></div>
+<div class="layout">
+<section>
+<div class="panel visual"><canvas id="scene" aria-label="Live 3D audio visualization"></canvas><div class="visual-label"><strong>LIVE 3D FIELD</strong><span>Drag to rotate · Scroll to zoom</span></div><div class="status" id="status">STANDBY</div></div>
+<div class="controls"><button class="btn primary" id="play" disabled>▶ Play</button><button class="btn" id="stop" disabled>■ Stop</button><button class="btn" id="export" disabled>↓ Export .3dav</button></div>
+</section>
+<aside class="side">
+<div class="panel"><h2 class="section-title">01 / Audio source</h2><div class="drop"><div style="font-size:25px">♫</div><div>Drop audio here or</div><label for="audioFile">choose a file</label><input id="audioFile" type="file" accept="audio/*,.3dav"><div class="filename" id="filename">MP3 · WAV · FLAC · OGG · .3dav</div></div><p class="hint">Audio stays in your browser. Nothing is uploaded.</p></div>
+<div class="panel"><h2 class="section-title">02 / Capture audio</h2><div class="controls" style="margin-top:0"><button class="btn" id="mic">● Microphone</button><button class="btn" id="desktop">▣ Desktop audio</button></div><div class="controls"><button class="btn primary" id="record" disabled>Start recording</button><button class="btn" id="finish" disabled>Finish</button></div><p class="hint" id="recordHint">Choose microphone or share a screen/tab and enable audio. Browser permission is required.</p></div>
+<div class="panel"><h2 class="section-title">03 / Visual field</h2><div class="field"><div class="field-head"><span>Particle energy</span><span id="energyValue">70%</span></div><input id="energy" type="range" min="10" max="100" value="70"></div><div class="field"><div class="field-head"><span>Motion speed</span><span id="speedValue">50%</span></div><input id="speed" type="range" min="10" max="100" value="50"></div><p class="hint">A first look at the 3DAV visual engine. More scene types and camera tools are coming.</p></div>
+</aside>
+</div>
+</main>
+<footer>3DAV Studio preview · Local browser processing · .3dav container format v1</footer>
+<script>
+(()=>{
+const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+let audioCtx=null,analyser=null,source=null,buffer=null,audioEl=null,stream=null,recorder=null,chunks=[],recordedBlob=null;
+let yaw=0,pitch=.35,zoom=1,drag=null,energy=.7,speed=.5;
+const points=Array.from({length:520},(_,i)=>{const a=i*2.39996,r=Math.sqrt((i+1)/520);return{x:Math.cos(a)*r*2.4,y:(Math.random()-.5)*2.1,z:Math.sin(a)*r*2.4,phase:Math.random()*6.28}});
+function resize(){const dpr=Math.min(devicePixelRatio||1,2),w=canvas.clientWidth,h=canvas.clientHeight;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+new ResizeObserver(resize).observe(canvas);resize();
+function draw(t){const w=canvas.clientWidth,h=canvas.clientHeight;ctx.clearRect(0,0,w,h);let bins=null;if(analyser){bins=new Uint8Array(analyser.frequencyBinCount);analyser.getByteFrequencyData(bins)}
+const bass=bins?bins.slice(0,12).reduce((a,b)=>a+b,0)/(12*255):0;
+const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+for(let i=0;i<points.length;i++){const p=points[i],f=bins?bins[Math.min(bins.length-1,Math.floor(i/points.length*bins.length))]/255:0;
+let x=p.x*(1+bass*.5),y=p.y*(1+f*energy),z=p.z*(1+bass*.5);
+let rx=x*c-z*s,rz=x*s+z*c,ry=y*cp-rz*sp;rz=y*sp+rz*cp;
+const perspective=3.8/(3.8+rz*.36),px=w/2+rx*perspective*95*zoom,py=h/2+ry*perspective*95*zoom;
+const radius=Math.max(.5,(1+f*4)*perspective*(.5+energy*.8));
+const alpha=Math.min(.9,.24+f*.85+(1-Math.abs(rz)/4)*.3);
+ctx.beginPath();ctx.fillStyle='hsla('+(185+f*105)+',95%, '+(65+f*20)+'%,'+alpha+')';ctx.arc(px,py,radius,0,Math.PI*2);ctx.fill();
+}
+ctx.strokeStyle='#65e5ff18';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(w/2,h/2,Math.min(w,h)*.31*zoom,Math.min(w,h)*.12*zoom,-yaw,0,Math.PI*2);ctx.stroke();
+if(!analyser){ctx.fillStyle='#9aa8c4';ctx.font='13px system-ui';ctx.textAlign='center';ctx.fillText('LOAD AUDIO TO ACTIVATE THE FIELD',w/2,h-28)}
+yaw+=.0008*speed;requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;yaw+=(e.clientX-drag.x)*.008;pitch=Math.max(-1.3,Math.min(1.3,pitch+(e.clientY-drag.y)*.008));drag={x:e.clientX,y:e.clientY}});
+canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('wheel',e=>{zoom=Math.max(.55,Math.min(1.8,zoom-e.deltaY*.001));e.preventDefault()},{passive:false});
+function setupAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(!analyser){analyser=audioCtx.createAnalyser();analyser.fftSize=1024;analyser.connect(audioCtx.destination)}}
+async function loadFile(file){if(!file)return;try{if(file.name.toLowerCase().endsWith('.3dav')){alert('The .3dav reader is being built. For now, load MP3, WAV, FLAC, or OGG audio.');return}
+setupAudio();if(audioEl){audioEl.pause();if(source)source.disconnect()}const ab=await file.arrayBuffer();buffer=await audioCtx.decodeAudioData(ab.slice(0));audioEl=new Audio(URL.createObjectURL(file));audioEl.crossOrigin='anonymous';source=audioCtx.createMediaElementSource(audioEl);source.connect(analyser);$('filename').textContent=file.name;$('play').disabled=false;$('stop').disabled=false;$('export').disabled=false;$('status').textContent='AUDIO LOADED'}catch(e){console.error(e);alert('Could not open this audio file. Try a standard MP3 or WAV.')}}
+$('audioFile').addEventListener('change',e=>loadFile(e.target.files[0]));
+const drop=$('.drop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.style.borderColor='#65e5ff'});drop.addEventListener('dragleave',()=>drop.style.borderColor='');drop.addEventListener('drop',e=>{e.preventDefault();drop.style.borderColor='';loadFile(e.dataTransfer.files[0])});
+$('play').onclick=async()=>{if(!audioEl)return;await audioCtx.resume();await audioEl.play();$('status').textContent='PLAYING';$('play').textContent='▶ Playing'};
+$('stop').onclick=()=>{if(audioEl){audioEl.pause();audioEl.currentTime=0;$('status').textContent='STOPPED';$('play').textContent='▶ Play'}};
+$('energy').oninput=e=>{energy=e.target.value/100;$('energyValue').textContent=e.target.value+'%'};
+$('speed').oninput=e=>{speed=e.target.value/100;$('speedValue').textContent=e.target.value+'%'};
+async function capture(kind){try{if(kind==='mic')stream=await navigator.mediaDevices.getUserMedia({audio:true});else{const s=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});stream=new MediaStream(s.getAudioTracks());s.getVideoTracks().forEach(t=>t.stop());if(!stream.getAudioTracks().length)throw Error('No shared audio track. Select a browser tab or screen and enable Share audio.')}
+$('record').disabled=false;$('recordHint').textContent=kind==='mic'?'Microphone ready.':'Desktop audio ready.';setupAudio();if(source)source.disconnect();source=audioCtx.createMediaStreamSource(stream);source.connect(analyser);$('status').textContent='CAPTURE READY'}catch(e){$('recordHint').textContent=e.message||'Capture permission was not granted.'}}
+$('mic').onclick=()=>capture('mic');$('desktop').onclick=()=>capture('desktop');
+$('record').onclick=async()=>{if(!stream)return;chunks=[];recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{recordedBlob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});$('export').disabled=false;$('recordHint').textContent='Recording ready to export.';$('status').textContent='RECORDING SAVED'};recorder.start();$('record').disabled=true;$('finish').disabled=false;$('status').textContent='RECORDING'};
+$('finish').onclick=()=>{if(recorder&&recorder.state!=='inactive')recorder.stop();$('finish').disabled=true;$('record').disabled=false;stream.getTracks().forEach(t=>t.stop());stream=null};
+$('export').onclick=async()=>{const blob=recordedBlob||await fetch(audioEl.src).then(r=>r.blob());const bytes=await blob.arrayBuffer();const meta=new TextEncoder().encode(JSON.stringify({format:'3DAV',version:1,name:$('filename').textContent,mime:blob.type,created:new Date().toISOString(),visual:{energy,speed}}));const out=new Uint8Array(8+meta.length+bytes.byteLength);out.set(new TextEncoder().encode('3DAV'));new DataView(out.buffer).setUint32(4,meta.length,true);out.set(meta,8);out.set(new Uint8Array(bytes),8+meta.length);const url=URL.createObjectURL(new Blob([out],{type:'application/x-3dav'}));const a=document.createElement('a');a.href=url;a.download='audio-export.3dav';a.click();URL.revokeObjectURL(url)};
+})();
+</script>
+</body></html>
