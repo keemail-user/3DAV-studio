@@ -51,6 +51,24 @@ const points=Array.from({length:520},(_,i)=>{const a=i*2.39996,r=Math.sqrt((i+1)
 function resize(){const dpr=Math.min(devicePixelRatio||1,2),w=canvas.clientWidth,h=canvas.clientHeight;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
 new ResizeObserver(resize).observe(canvas);resize();
 let visualMode="particles",sensitivity=4;
+let audioFeatures={bass:0,mid:0,treble:0,volume:0};
+let smoothedFeatures={bass:0,mid:0,treble:0,volume:0};
+function analyzeAudio(freq,wave){
+  const bands={bass:0,mid:0,treble:0},counts={bass:0,mid:0,treble:0};
+  const sampleRate=audioCtx?audioCtx.sampleRate:48000;
+  const hzPerBin=sampleRate/(analyser?analyser.fftSize:2048);
+  for(let i=1;i<freq.length;i++){
+    const hz=i*hzPerBin;
+    const band=hz<250?"bass":hz<4000?"mid":hz<16000?"treble":null;
+    if(band){bands[band]+=freq[i];counts[band]++}
+  }
+  for(const key of ["bass","mid","treble"])bands[key]=counts[key]?bands[key]/counts[key]:0;
+  let square=0;
+  for(let i=0;i<wave.length;i++){const v=(wave[i]-128)/128;square+=v*v}
+  bands.volume=Math.min(1,Math.sqrt(square/Math.max(1,wave.length))*2.4);
+  for(const key of ["bass","mid","treble","volume"])smoothedFeatures[key]+=(bands[key]-smoothedFeatures[key])*.22;
+  return smoothedFeatures;
+}
 const presetCategories=[
 {name:"Atmospheres",items:["Aurora Drift","Arctic Glow","Solar Haze","Nebula Bloom","Deep Space","Moonlit Mist","Cosmic Dust","Blue Hour","Starlight","Eclipse"]},
 {name:"Neon & Cyber",items:["Neon Grid","Cyber Pulse","Laser Alley","Electric Violet","Synthwave","Digital Rain","Night Circuit","Ultraviolet","Chrome City","Holo Rush"]},
@@ -87,20 +105,21 @@ function line3D(a,b,color,width=1){
   if(p.depth>-5.8&&q.depth>-5.8){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.strokeStyle=color;ctx.lineWidth=Math.max(.5,width*(p.scale+q.scale)/(Math.min(canvas.clientWidth,canvas.clientHeight)*.31));ctx.stroke()}
 }
 function draw3D(t,freq,wave,sample,w,h,pulse){
+  const {bass,mid,treble,volume}=audioFeatures;
   const u=Math.min(w,h),f=sample;
   ctx.save();ctx.lineCap="round";
   if(visualMode==="particles"){
     for(let i=0;i<points.length;i++){
-      const p=points[i],v=f(i/points.length),beat=1+pulse*.8;
-      const q=project3D(p.x*beat,p.y*(1+v*energy*1.5),p.z*beat,w,h);
-      if(q.depth>-5.8){ctx.beginPath();ctx.arc(q.x,q.y,Math.max(.7,(1+v*5)*q.scale/u*2),0,Math.PI*2);ctx.fillStyle='hsla('+(185+v*145)+',100%,'+(60+v*25)+'%,'+Math.min(.95,.38+v*.7)+')';ctx.fill()}
+      const p=points[i],v=f(i/points.length),beat=1+bass*energy*1.15+volume*.35;
+      const q=project3D(p.x*beat,p.y*(1+v*energy*1.2+mid*.9),p.z*beat,w,h);
+      if(q.depth>-5.8){ctx.beginPath();ctx.arc(q.x,q.y,Math.max(.7,(1+v*(4+treble*9)+volume*3)*q.scale/u*2),0,Math.PI*2);ctx.fillStyle='hsla('+(185+v*145)+',100%,'+(60+v*25)+'%,'+Math.min(.95,.38+v*.7)+')';ctx.fill()}
     }
   }else if(visualMode==="wave"){
     for(let row=0;row<7;row++){
       const z=-2.5+row*.8;ctx.beginPath();
       for(let i=0;i<100;i++){
         const x=-3+i*6/99,v=(wave[Math.floor(i/99*(wave.length-1))]-128)/128;
-        const y=v*(.22+energy*.65)+Math.sin(i*.13+t*.001*speed+row*.45)*f(i/99)*.28;
+        const y=v*(.18+energy*.5+volume*.35)+Math.sin(i*.13+t*.001*speed+row*.45)*f(i/99)*(.18+mid*.45+treble*.2);
         const p=project3D(x,y,z,w,h);if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
       }
       ctx.strokeStyle='hsla('+(185+row*19)+',100%,68%,'+(.85-row*.07)+')';ctx.lineWidth=2;ctx.shadowBlur=10;ctx.shadowColor='#65e5ff';ctx.stroke();ctx.shadowBlur=0;
@@ -114,21 +133,21 @@ function draw3D(t,freq,wave,sample,w,h,pulse){
     }}
   }else if(visualMode==="spectrum"){
     const bars=56;
-    for(let i=0;i<bars;i++){const x=-2.8+i*.1,v=f(i/bars),height=.08+v*2.2*energy;
+    for(let i=0;i<bars;i++){const x=-2.8+i*.1,v=f(i/bars),height=.05+v*1.8*energy+bass*.5+mid*.35+treble*.25;
       for(let d=0;d<3;d++){const z=-1.3+d*.9,xx=x+d*.035,base=project3D(xx,-.9,z,w,h),top=project3D(xx,height-.9,z,w,h),side=project3D(xx+.075,-.9,z+.08,w,h),sideTop=project3D(xx+.075,height-.9,z+.08,w,h);
         ctx.fillStyle='hsla('+(190+v*115)+',95%,'+(55+d*5)+'%,'+(.65-d*.13)+')';ctx.beginPath();ctx.moveTo(base.x,base.y);ctx.lineTo(top.x,top.y);ctx.lineTo(sideTop.x,sideTop.y);ctx.lineTo(side.x,side.y);ctx.closePath();ctx.fill();
       }
     }
   }else if(visualMode==="tunnel"){
     const rings=32,segments=100;
-    for(let r=rings-1;r>=0;r--){const z=-5+r*.31,rad=.18+r*.075;
+    for(let r=rings-1;r>=0;r--){const z=-5+r*.31,rad=.18+r*.075+bass*.22;
       ctx.beginPath();for(let i=0;i<=segments;i++){const a=i/segments*Math.PI*2+yaw*(1.2-r/rings),v=f(i/segments),rr=rad+v*.18*energy,p=project3D(Math.cos(a)*rr,Math.sin(a)*rr,z,w,h);if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)}
       ctx.closePath();ctx.strokeStyle='hsla('+(185+r*3.5)+',100%,68%,'+(.2+r/rings*.7)+')';ctx.lineWidth=1.2+r/rings*1.5;ctx.stroke();
     }
   }else if(visualMode==="terrain"){
     const rows=27,cols=65;
     for(let row=rows-1;row>=0;row--){const z=-3+row*.23;ctx.beginPath();
-      for(let col=0;col<cols;col++){const x=-3+col*6/(cols-1),v=f(col/(cols-1)),signal=(wave[Math.floor(col/(cols-1)*(wave.length-1))]-128)/128,y=-.4+v*energy*.85+Math.abs(signal)*.18+Math.sin(col*.12+t*.001*speed+row*.22)*.035,p=project3D(x,y,z,w,h);if(col===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)}
+      for(let col=0;col<cols;col++){const x=-3+col*6/(cols-1),v=f(col/(cols-1)),signal=(wave[Math.floor(col/(cols-1)*(wave.length-1))]-128)/128,y=-.4+v*energy*.7+bass*.55+mid*.32+Math.abs(signal)*(.12+volume*.3)+Math.sin(col*.12+t*.001*speed+row*.22)*(.025+treble*.04),p=project3D(x,y,z,w,h);if(col===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)}
       ctx.strokeStyle='hsla('+(185+row/rows*70)+',95%,68%,'+(.25+row/rows*.65)+')';ctx.lineWidth=1;ctx.stroke();
     }
     for(let col=0;col<cols;col+=4){ctx.beginPath();for(let row=0;row<rows;row++){const z=-3+row*.23,x=-3+col*6/(cols-1),v=f(col/(cols-1)),y=-.4+v*energy*.85+Math.sin(col*.12+t*.001*speed+row*.22)*.035,p=project3D(x,y,z,w,h);if(row===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)}ctx.strokeStyle='rgba(101,229,255,.22)';ctx.stroke()}
@@ -143,10 +162,10 @@ function draw(t){
   ctx.save();ctx.filter='hue-rotate('+activePreset.hue+'deg) saturate('+activePreset.saturation+') brightness('+activePreset.brightness+')';
   const data=getAudioData(),freq=data.freq,wave=data.wave;
   const sample=(position)=>freq[Math.max(0,Math.min(freq.length-1,Math.floor(position*(freq.length-1))))]||0;
-  let bass=0,mid=0,treble=0;
-  for(let i=0;i<freq.length;i++){if(i<freq.length*.08)bass+=freq[i];else if(i<freq.length*.4)mid+=freq[i];else treble+=freq[i]}
-  bass/=Math.max(1,Math.floor(freq.length*.08));mid/=Math.max(1,Math.floor(freq.length*.32));treble/=Math.max(1,Math.floor(freq.length*.6));
-  const pulse=(bass*.65+mid*.25+treble*.1)*energy;
+  audioFeatures=analyzeAudio(freq,wave);
+  const {bass,mid,treble,volume}=audioFeatures;
+  // Different parts of the spectrum now control different physical properties.
+  const pulse=Math.min(1,(bass*.42+mid*.30+treble*.18+volume*.55)*energy);
   const cx=w/2,cy=h/2,unit=Math.min(w,h);
   if(dimension==="3d"){draw3D(t,freq,wave,sample,w,h,pulse)}else{
   ctx.save();
@@ -154,12 +173,12 @@ function draw(t){
     const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
     for(let i=0;i<points.length;i++){
       const p=points[i],f=sample(i/points.length);
-      const beat=1+pulse*.9;
-      let x=p.x*beat,y=p.y*(1+f*energy*2.2),z=p.z*beat;
+      const beat=1+bass*energy*1.2+volume*.4;
+      let x=p.x*beat,y=p.y*(1+f*energy*1.5+mid*1.1),z=p.z*beat;
       const rx=x*c-z*s,rz=x*s+z*c,ry=y*cp-rz*sp;const depth=y*sp+rz*cp;
       const perspective=4.2/(4.2+depth*.42);
       const px=cx+rx*perspective*unit*.25*zoom,py=cy+ry*perspective*unit*.25*zoom;
-      const radius=Math.max(.7,(1+f*7)*perspective*(.6+energy));
+      const radius=Math.max(.7,(1+f*(5+treble*10)+volume*3)*perspective*(.6+energy));
       ctx.beginPath();ctx.fillStyle='hsla('+(180+f*150)+',100%,'+(62+f*25)+'%,'+Math.min(.98,.35+f*.8)+')';ctx.arc(px,py,radius,0,Math.PI*2);ctx.fill();
     }
     ctx.strokeStyle='rgba(101,229,255,.22)';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(cx,cy,unit*.32*zoom*(1+pulse*.2),unit*.12*zoom,-yaw,0,Math.PI*2);ctx.stroke();
@@ -172,7 +191,7 @@ function draw(t){
         const idx=Math.floor(x/w*(wave.length-1));
         const signal=(wave[idx]-128)/128;
         const f=sample(x/w);
-        const y=base+signal*unit*(.12+energy*.16)+Math.sin(x*.012+t*.002*speed+layer)*f*unit*.055;
+        const y=base+signal*unit*(.1+energy*.12+volume*.12)+Math.sin(x*.012+t*.002*speed+layer)*f*unit*(.035+mid*.07+treble*.08);
         if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
       }
       ctx.strokeStyle='hsla('+(185+layer*28)+',100%,68%,'+(.9-layer*.12)+')';ctx.lineWidth=2.2+layer*.35;ctx.shadowBlur=12;ctx.shadowColor='#65e5ff';ctx.stroke();ctx.shadowBlur=0;
@@ -181,7 +200,7 @@ function draw(t){
     const bars=180,inner=unit*.13,outer=unit*.28;
     for(let i=0;i<bars;i++){
       const f=sample(i/bars),angle=i/bars*Math.PI*2-yaw*2;
-      const length=unit*(.018+f*.17*energy);
+      const length=unit*(.012+f*.13*energy+bass*.045+mid*.035+treble*.025);
       const x1=cx+Math.cos(angle)*inner,y1=cy+Math.sin(angle)*inner;
       const x2=cx+Math.cos(angle)*(inner+length),y2=cy+Math.sin(angle)*(inner+length);
       ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle='hsla('+(185+f*125)+',100%,68%,'+(.45+f*.55)+')';ctx.lineWidth=2+f*3;ctx.stroke();
@@ -223,7 +242,7 @@ function draw(t){
         const x=col*spacingX;
         const f=sample(col/cols);
         const waveLift=(wave[Math.floor(col/cols*(wave.length-1))]-128)/128;
-        const ridge=(f*.75+Math.abs(waveLift)*.25)*energy*unit*.19;
+        const ridge=(f*.48+bass*.28+mid*.18+treble*.12+Math.abs(waveLift)*(.12+volume*.3))*energy*unit*.25;
         const y=h*.36+z*unit*.48-ridge+Math.sin(col*.12+t*.001*speed+row*.23)*unit*.012;
         if(col===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
       }
