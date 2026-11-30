@@ -82,14 +82,20 @@ const presetCategories=[
 {name:"Experimental",items:["Fractal Bloom","Liquid Metal","Hypercube","Chromatic Split","Glitch Field","Kaleidoscope","Wormhole","Quantum Foam","Morphogenesis","Singularity"]}
 ];
 let activePreset={hue:0,saturation:1.08,brightness:1,description:"The original 3DAV Studio look."};
+let rawFrequencyBuffer=null,waveformBuffer=null,boostedFrequencyBuffer=null;
 function getAudioData(){
   const count=analyser?analyser.frequencyBinCount:512;
-  const freq=new Uint8Array(count),wave=new Uint8Array(count);wave.fill(128);
+  if(!rawFrequencyBuffer||rawFrequencyBuffer.length!==count){
+    rawFrequencyBuffer=new Uint8Array(count);
+    waveformBuffer=new Uint8Array(count);
+    waveformBuffer.fill(128);
+    boostedFrequencyBuffer=new Float32Array(count);
+  }
+  const freq=rawFrequencyBuffer,wave=waveformBuffer,boosted=boostedFrequencyBuffer;
   if(analyser){analyser.getByteFrequencyData(freq);analyser.getByteTimeDomainData(wave)}
-  const boosted=new Float32Array(count);
+  else{freq.fill(0);wave.fill(128)}
   for(let i=0;i<count;i++){
-    const raw=freq[i]/255;
-    boosted[i]=Math.min(1,Math.pow(raw*sensitivity,0.72));
+    boosted[i]=Math.min(1,Math.pow((freq[i]/255)*sensitivity,0.72));
   }
   return {freq:boosted,wave};
 }
@@ -155,7 +161,13 @@ function draw3D(t,freq,wave,sample,w,h,pulse){
   ctx.restore();
   if(autoPan)yaw+=.0008*speed*(1+pulse*.5);
 }
+let lastRenderTime=0;
 function draw(t){
+  // Cap rendering work: 30 FPS while capturing/playing, 18 FPS while idle.
+  const activeAudio=!!((audioEl&&!audioEl.paused)||(stream&&stream.active));
+  const frameInterval=1000/(activeAudio?30:18);
+  if(document.hidden||t-lastRenderTime<frameInterval){requestAnimationFrame(draw);return}
+  lastRenderTime=t;
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h){requestAnimationFrame(draw);return}
   ctx.clearRect(0,0,w,h);
