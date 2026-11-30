@@ -14,7 +14,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:22p
 main{max-width:1180px;margin:38px auto;padding:0 22px}.intro{display:flex;justify-content:space-between;gap:20px;align-items:end;margin-bottom:24px}h1{font-size:clamp(28px,4vw,44px);line-height:1.08;margin:8px 0}p{color:var(--muted);margin:8px 0}
 .layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(270px,.8fr);gap:18px}.panel{background:linear-gradient(145deg,#151d30eF,#0e1422f5);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 18px 60px #0003}
 .visual{padding:0;overflow:hidden;position:relative;min-height:430px;background:radial-gradient(ellipse at center,#182c48,#080c17 70%)}
-canvas{display:block;width:100%;height:430px}.visual-label{position:absolute;top:18px;left:20px;pointer-events:none}.visual-label strong{display:block;font-size:13px;letter-spacing:.12em}.visual-label span{font-size:12px;color:var(--muted)}
+canvas{display:block;width:100%;height:430px}.visual:fullscreen{width:100vw;height:100vh;min-height:100vh;border:0;border-radius:0;background:#050812}.visual:fullscreen canvas{width:100%;height:100vh}.visual:fullscreen .visual-label{top:24px;left:28px}.visual:fullscreen .status{top:24px;right:150px}.visual-label{position:absolute;top:18px;left:20px;pointer-events:none}.visual-label strong{display:block;font-size:13px;letter-spacing:.12em}.visual-label span{font-size:12px;color:var(--muted)}
 .status{position:absolute;right:18px;top:18px;border:1px solid #65e5ff55;color:var(--cyan);background:#0b1725bb;padding:5px 9px;border-radius:99px;font-size:11px}
 .controls{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}.btn{border:1px solid #34415b;background:#1a2438;color:#eef2ff;border-radius:10px;padding:10px 14px;font-weight:650;cursor:pointer}.btn:hover{border-color:var(--cyan)}.primary{background:linear-gradient(110deg,#4ccbe7,#9a82ff);color:#07101b;border:0}.btn:disabled{opacity:.45;cursor:not-allowed}
 .side{display:flex;flex-direction:column;gap:14px}.section-title{font-size:13px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px}.drop{border:1px dashed #53617d;border-radius:14px;padding:20px;text-align:center;background:#0b1120}.drop input{display:none}.drop label{cursor:pointer;color:var(--cyan);font-weight:700}.filename{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin-top:8px}
@@ -29,13 +29,13 @@ footer{max-width:1180px;margin:24px auto 50px;padding:0 22px;color:#76829b;font-
 <div class="intro"><div><div class="tag">Your sound, in another dimension</div><h1>Make audio <span style="color:var(--cyan)">visible.</span></h1><p>Load a track, explore its live 3D frequency field, and export it as a .3dav file.</p></div></div>
 <div class="layout">
 <section>
-<div class="panel visual"><canvas id="scene" aria-label="Live 3D audio visualization"></canvas><div class="visual-label"><strong>LIVE 3D FIELD</strong><span>Drag to rotate · Scroll to zoom</span></div><div class="status" id="status">STANDBY</div></div>
+<div class="panel visual"><canvas id="scene" aria-label="Live 3D audio visualization"></canvas><div class="visual-label"><strong>LIVE 3D FIELD</strong><span>Drag to rotate · Scroll to zoom</span></div><div class="status" id="status">STANDBY</div><button type="button" class="btn" id="fullscreen" style="position:absolute;right:18px;top:58px;z-index:2">⛶ Fullscreen</button></div>
 <div class="controls"><button class="btn primary" id="play" disabled>▶ Play</button><button class="btn" id="stop" disabled>■ Stop</button><button class="btn" id="export" disabled>↓ Export .3dav</button></div>
 </section>
 <aside class="side">
 <div class="panel"><h2 class="section-title">01 / Audio source</h2><div class="drop"><div style="font-size:25px">♫</div><div>Drop audio here or</div><label for="audioFile">choose a file</label><input id="audioFile" type="file" accept="audio/*,.3dav"><div class="filename" id="filename">MP3 · WAV · FLAC · OGG · .3dav</div></div><p class="hint">Audio stays in your browser. Nothing is uploaded.</p></div>
 <div class="panel"><h2 class="section-title">02 / Capture audio</h2><div class="controls" style="margin-top:0"><button class="btn" id="mic">● Microphone</button><button class="btn" id="desktop">▣ Desktop audio</button></div><div class="controls"><button class="btn primary" id="record" disabled>Start recording</button><button class="btn" id="finish" disabled>Finish</button></div><p class="hint" id="recordHint">Choose microphone or share a screen/tab and enable audio. Browser permission is required.</p></div>
-<div class="panel"><h2 class="section-title">03 / Visualizer modes</h2><div class="field"><div class="field-head"><span>Visualization type</span><span id="modeValue">Particles</span></div><select id="visualMode" class="btn" style="width:100%;text-align:left"><option value="particles">Particles — 3D field</option><option value="wave">Waveform — flowing waves</option><option value="radial">Radial — circular spectrum</option><option value="spectrum">Spectrum — frequency bars</option><option value="tunnel">Tunnel — audio vortex</option><option value="terrain">Terrain — moving landscape</option></select></div><div class="field"><div class="field-head"><span>Dimension</span><span id="dimensionValue">2D</span></div><div class="dimension-switch"><button type="button" class="btn dimension-btn active" id="view2d" aria-pressed="true">2D</button><button type="button" class="btn dimension-btn" id="view3d" aria-pressed="false">3D</button></div></div><div class="field"><div class="field-head"><span>Camera auto-pan</span><span id="autoPanValue">ON</span></div><button type="button" class="btn dimension-btn active" id="autoPan" aria-pressed="true">Auto-pan: ON</button></div><div class="field"><div class="field-head"><span>Audio sensitivity</span><span id="sensitivityValue">4.0×</span></div><input id="sensitivity" type="range" min="1" max="10" value="4" step="0.5"></div><div class="field"><div class="field-head"><span>Visual energy</span><span id="energyValue">70%</span></div><input id="energy" type="range" min="10" max="100" value="70"></div><div class="field"><div class="field-head"><span>Motion speed</span><span id="speedValue">50%</span></div><input id="speed" type="range" min="10" max="100" value="50"></div><p class="hint">Sensitivity boosts quiet sounds too. Drag the canvas to rotate the 3D modes and scroll to zoom.</p></div>
+<div class="panel"><h2 class="section-title">03 / Visualizer modes</h2><div class="field"><div class="field-head"><span>Visualization type</span><span id="modeValue">Particles</span></div><select id="visualMode" class="btn" style="width:100%;text-align:left"><option value="particles">Particles — 3D field</option><option value="wave">Waveform — flowing waves</option><option value="radial">Radial — circular spectrum</option><option value="spectrum">Spectrum — frequency bars</option><option value="tunnel">Tunnel — audio vortex</option><option value="terrain">Terrain — moving landscape</option></select></div><div class="field"><div class="field-head"><span>Preset category</span><span>10 categories</span></div><select id="presetCategory" class="btn" style="width:100%;text-align:left"></select></div><div class="field"><div class="field-head"><span>Visual preset</span><span id="presetCount">100+ styles</span></div><select id="visualPreset" class="btn" style="width:100%;text-align:left"></select><p class="hint" id="presetDescription">Choose a category, then explore its presets.</p></div><div class="field"><div class="field-head"><span>Dimension</span><span id="dimensionValue">2D</span></div><div class="dimension-switch"><button type="button" class="btn dimension-btn active" id="view2d" aria-pressed="true">2D</button><button type="button" class="btn dimension-btn" id="view3d" aria-pressed="false">3D</button></div></div><div class="field"><div class="field-head"><span>Camera auto-pan</span><span id="autoPanValue">ON</span></div><button type="button" class="btn dimension-btn active" id="autoPan" aria-pressed="true">Auto-pan: ON</button></div><div class="field"><div class="field-head"><span>Audio sensitivity</span><span id="sensitivityValue">4.0×</span></div><input id="sensitivity" type="range" min="1" max="10" value="4" step="0.5"></div><div class="field"><div class="field-head"><span>Visual energy</span><span id="energyValue">70%</span></div><input id="energy" type="range" min="10" max="100" value="70"></div><div class="field"><div class="field-head"><span>Motion speed</span><span id="speedValue">50%</span></div><input id="speed" type="range" min="10" max="100" value="50"></div><p class="hint">Sensitivity boosts quiet sounds too. Drag the canvas to rotate the 3D modes and scroll to zoom.</p></div>
 </aside>
 </div>
 </main>
@@ -51,6 +51,19 @@ const points=Array.from({length:520},(_,i)=>{const a=i*2.39996,r=Math.sqrt((i+1)
 function resize(){const dpr=Math.min(devicePixelRatio||1,2),w=canvas.clientWidth,h=canvas.clientHeight;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
 new ResizeObserver(resize).observe(canvas);resize();
 let visualMode="particles",sensitivity=4;
+const presetCategories=[
+{name:"Atmospheres",items:["Aurora Drift","Arctic Glow","Solar Haze","Nebula Bloom","Deep Space","Moonlit Mist","Cosmic Dust","Blue Hour","Starlight","Eclipse"]},
+{name:"Neon & Cyber",items:["Neon Grid","Cyber Pulse","Laser Alley","Electric Violet","Synthwave","Digital Rain","Night Circuit","Ultraviolet","Chrome City","Holo Rush"]},
+{name:"Nature",items:["Forest Breath","Ocean Glass","Tidal Bloom","Jungle Light","Desert Wind","Ice Cavern","Volcanic Flow","Moss Garden","Storm Front","Wildfire"]},
+{name:"Minimal",items:["Soft Lines","Monochrome","Quiet Orbit","Fine Wire","Glass Thread","Single Hue","Thin Air","Slow Geometry","Clean Room","Negative Space"]},
+{name:"Retro",items:["Arcade 84","VHS Dream","CRT Glow","Retro Wave","Pixel Storm","Cassette Glow","Laserdisc","Analog Sunset","Eight Bit","Old Future"]},
+{name:"Energy",items:["Plasma Core","Bass Reactor","Voltage","Overdrive","Pulse Engine","Shockwave","Ion Burst","Fusion","Thunder Coil","Hyperdrive"]},
+{name:"Dreamlike",items:["Liquid Dreams","Prism Sleep","Velvet Sky","Candy Nebula","Opal Drift","Pastel Orbit","Mirage","Soft Focus","Dream Current","Pearl Mist"]},
+{name:"Industrial",items:["Reactor Room","Machine Hall","Steel Pulse","Foundry","Hydraulic","Pressure Wave","Dark Alloy","Turbine","Carbon Fiber","Core Sample"]},
+{name:"Horror & Dark",items:["Black Ice","Abyss","Blood Moon","Phantom","Void Signal","Shadow Glass","Dark Matter","Haunted Signal","Red Shift","Nightfall"]},
+{name:"Experimental",items:["Fractal Bloom","Liquid Metal","Hypercube","Chromatic Split","Glitch Field","Kaleidoscope","Wormhole","Quantum Foam","Morphogenesis","Singularity"]}
+];
+let activePreset={hue:0,saturation:1.08,brightness:1,description:"The original 3DAV Studio look."};
 function getAudioData(){
   const count=analyser?analyser.frequencyBinCount:512;
   const freq=new Uint8Array(count),wave=new Uint8Array(count);wave.fill(128);
@@ -127,6 +140,7 @@ function draw(t){
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h){requestAnimationFrame(draw);return}
   ctx.clearRect(0,0,w,h);
+  ctx.save();ctx.filter='hue-rotate('+activePreset.hue+'deg) saturate('+activePreset.saturation+') brightness('+activePreset.brightness+')';
   const data=getAudioData(),freq=data.freq,wave=data.wave;
   const sample=(position)=>freq[Math.max(0,Math.min(freq.length-1,Math.floor(position*(freq.length-1))))]||0;
   let bass=0,mid=0,treble=0;
@@ -222,6 +236,7 @@ function draw(t){
   }
   ctx.restore();
   }
+  ctx.restore();
   requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
@@ -236,6 +251,14 @@ const drop=document.querySelector('.drop');drop.addEventListener('dragover',e=>{
 $('play').onclick=async()=>{if(!audioEl)return;await audioCtx.resume();await audioEl.play();$('status').textContent='PLAYING';$('play').textContent='▶ Playing'};
 $('stop').onclick=()=>{if(audioEl){audioEl.pause();audioEl.currentTime=0;$('status').textContent='STOPPED';$('play').textContent='▶ Play'}};
  $('visualMode').onchange=e=>{visualMode=e.target.value;$('modeValue').textContent=e.target.options[e.target.selectedIndex].text.split(' — ')[0]};
+const categorySelect=$('presetCategory'),presetSelect=$('visualPreset');
+presetCategories.forEach((category,index)=>{const option=document.createElement('option');option.value=String(index);option.textContent=category.name+' · 10 presets';categorySelect.appendChild(option)});
+function applyPreset(){const categoryIndex=Number(categorySelect.value)||0,index=Number(presetSelect.value)||0,category=presetCategories[categoryIndex];const hue=(categoryIndex*36+index*3.6)%360;activePreset={hue,saturation:1.08+(index%4)*.12,brightness:1+(categoryIndex%3)*.025,description:category.name+' / '+category.items[index]+' — a distinct color treatment for every visualizer mode and dimension.'};$('presetDescription').textContent=activePreset.description;$('presetCount').textContent=(categoryIndex*10+index+1)+' / 100';}
+function populatePresets(){const category=presetCategories[Number(categorySelect.value)||0];presetSelect.replaceChildren();category.items.forEach((name,index)=>{const option=document.createElement('option');option.value=String(index);option.textContent=String(index+1).padStart(2,'0')+' · '+name;presetSelect.appendChild(option)});applyPreset()}
+categorySelect.onchange=populatePresets;presetSelect.onchange=applyPreset;categorySelect.value='0';populatePresets();
+const visualPanel=document.querySelector('.visual');
+$('fullscreen').onclick=async()=>{try{if(!document.fullscreenElement){await visualPanel.requestFullscreen()}else{await document.exitFullscreen()}}catch(error){$('status').textContent='FULLSCREEN UNAVAILABLE';console.warn('Fullscreen request failed:',error)}};
+document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement===visualPanel?'⤢ Exit fullscreen':'⛶ Fullscreen';resize()});
 function setDimension(next){dimension=next;$('dimensionValue').textContent=next.toUpperCase();$('view2d').classList.toggle('active',next==='2d');$('view3d').classList.toggle('active',next==='3d');$('view2d').setAttribute('aria-pressed',String(next==='2d'));$('view3d').setAttribute('aria-pressed',String(next==='3d'));$('status').textContent=next==='3d'?'3D VIEW':'2D VIEW'}
 $('view2d').onclick=()=>setDimension('2d');$('view3d').onclick=()=>setDimension('3d');
 function setAutoPan(enabled){autoPan=enabled;$('autoPan').textContent='Auto-pan: '+(enabled?'ON':'OFF');$('autoPanValue').textContent=enabled?'ON':'OFF';$('autoPan').classList.toggle('active',enabled);$('autoPan').setAttribute('aria-pressed',String(enabled))}
